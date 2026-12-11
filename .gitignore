@@ -24,6 +24,9 @@ __pycache__/
 tmp/
 out/
 
+# wynik renderu
+/grafiki/
+
 # dane lokalne
 *.log
 dane-lokalne/
