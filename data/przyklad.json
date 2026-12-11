@@ -1,0 +1,17 @@
+{
+  "tytul": "Grafiki, które wyglądają jak jedna rodzina",
+  "podtytul": "Pięć szablonów, jeden plik JSON, komplet PNG w kilka sekund. Bez Canvy i bez chmury.",
+  "nadtytul": "generator grafik · demo",
+  "stopka": "szkrobol.github.io/generator-grafik",
+  "autor": "Tymoteusz Szkrobol",
+  "rola": "strony i automatyzacje",
+  "email": "kontakt@szkrobol.dev",
+  "telefon": "+48 600 000 000",
+  "strona": "szkrobol.dev",
+  "logo": "TS",
+  "odznaka": "MIT",
+  "akcent": "#4f8cff",
+  "akcent2": "#7ee787",
+  "wzorek": "siatka",
+  "motyw": "ciemny"
+}
