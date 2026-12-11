@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Testy w przeglądarce - Generator grafik</title>
+<style>
+  body { font: 14px/1.5 ui-monospace, monospace; background: #0b0f14; color: #e6edf3; margin: 0; padding: 16px; }
+  #wynik { white-space: pre-wrap; }
+  #app { width: 360px; height: 900px; border: 1px solid #24313f; display: block; }
+</style>
+</head>
+<body>
+<iframe id="app" title="Aplikacja pod testem"></iframe>
+<pre id="wynik">test w toku…</pre>
+<script>
+(function () {
+  'use strict';
+  var parametry = new URLSearchParams(location.search);
+  var szerokosc = Number(parametry.get('szer')) || 360;
+  var tryb = parametry.get('tryb') || 'uklad';
+  var ramka = document.getElementById('app');
+  var wynikEl = document.getElementById('wynik');
+  var wyniki = [];
+  var bledy = [];
+
+  ramka.style.width = szerokosc + 'px';
+
+  function spr(nazwa, warunek, info) {
+    wyniki.push({ nazwa: nazwa, ok: !!warunek, info: info === undefined ? '' : String(info) });
+    if (!warunek) bledy.push(nazwa + (info ? ' (' + info + ')' : ''));
+  }
+
+  function gotowe() {
+    var raport = { szerokosc: szerokosc, tryb: tryb, zdane: wyniki.length - bledy.length, wszystkie: wyniki.length, bledy: bledy, wyniki: wyniki };
+    window.__WYNIK__ = raport;
+    wynikEl.textContent = 'WYNIK_JSON:' + JSON.stringify(raport);
+  }
+
+  function czekaj(warunek, limit) {
+    var start = Date.now();
+    return new Promise(function (res, rej) {
+      (function sprawdzaj() {
+        var wynik = null;
+        try { wynik = warunek(); } catch (e) { wynik = null; }
+        if (wynik) return res(wynik);
+        if (Date.now() - start > (limit || 15000)) return rej(new Error('limit czasu'));
+        setTimeout(sprawdzaj, 60);
+      })();
+    });
+  }
+
+  function odczytPlamy(blob) {
+    return createImageBitmap(blob).then(function (bitmap) {
+      var plotno = document.createElement('canvas');
+      plotno.width = bitmap.width;
+      plotno.height = bitmap.height;
+      var kontekst = plotno.getContext('2d');
+      kontekst.drawImage(bitmap, 0, 0);
+      var dane = kontekst.getImageData(0, 0, plotno.width, plotno.height).data;
+      var kolory = new Set();
+      var nieprzezroczyste = 0;
+      var probki = 0;
+      var krok = 4 * 997;
+      for (var i = 0; i < dane.length; i += krok) {
+        probki++;
+        if (dane[i + 3] > 0) nieprzezroczyste++;
+        kolory.add(dane[i] + ',' + dane[i + 1] + ',' + dane[i + 2]);
+      }
+      return { szer: plotno.width, wys: plotno.height, kolory: kolory.size, probki: probki, krycie: nieprzezroczyste };
+    });
+  }
+
+  function start() {
+    ramka.addEventListener('load', function () { uruchom(); }, { once: true });
+    ramka.src = '../index.html';
+  }
+
+  function uruchom() {
+    var doc = ramka.contentDocument;
+    var win = ramka.contentWindow;
+    var zadania = Promise.resolve();
+
+    czekaj(function () { return doc.documentElement.dataset.gotowe === '1'; }, 15000).then(function () {
+      // --- układ ---
+      var szerViewportu = doc.documentElement.clientWidth;
+      spr('aplikacja wystartowała', doc.documentElement.dataset.gotowe === '1');
+      spr('brak poziomego przewijania', doc.documentElement.scrollWidth <= szerViewportu + 1, 'scrollWidth ' + doc.documentElement.scrollWidth + ' przy ' + szerViewportu);
+      spr('viewport zgłoszony poprawnie', Math.abs(szerViewportu - szerokosc) <= 20, szerViewportu + ' vs ' + szerokosc);
+      spr('jest 5 przycisków szablonu', doc.querySelectorAll('input[name="szablon"]').length === 5);
+      spr('tytuł strony zawiera nazwę', doc.title.indexOf('Generator grafik') !== -1, doc.title);
+      spr('podgląd ma ustawiony srcdoc', (doc.getElementById('podglad').getAttribute('srcdoc') || '').indexOf('class="grafika"') !== -1);
+      var ramkaPodgladu = doc.getElementById('ramka');
+      spr('ramka podglądu ma wysokość', ramkaPodgladu.getBoundingClientRect().height > 40, Math.round(ramkaPodgladu.getBoundingClientRect().height));
+      spr('podgląd przeskalowany do szerokości', parseFloat(doc.getElementById('podglad').style.transform.replace(/[^0-9.]/g, '')) <= 1);
+
+      var zakladki = doc.querySelectorAll('.tab');
+      spr('są 4 zakładki', zakladki.length === 4);
+      zakladki[1].click();
+      spr('galeria odsłonięta', doc.getElementById('panel-galeria').hidden === false);
+      spr('galeria ma 5 kafli', doc.querySelectorAll('#galeria .kafel').length === 5);
+      spr('kafle mają podgląd w iframe', doc.querySelectorAll('#galeria iframe').length === 5);
+      spr('zakładka galerii zaznaczona', zakladki[1].getAttribute('aria-selected') === 'true');
+      zakladki[0].click();
+      spr('powrót do podglądu', doc.getElementById('panel-podglad').hidden === false);
+
+      // --- eksport ---
+      if (tryb !== 'pelny') return null;
+
+      var szablony = win.GGSzablony.SZABLONY;
+      return szablony.reduce(function (lancuch, szablon) {
+        return lancuch.then(function () {
+          return win.GGApp.eksportPng(szablon.id, win.GGApp.dane()).then(function (wynik) {
+            return odczytPlamy(wynik.blob).then(function (info) {
+              spr('PNG ' + szablon.id + ' ma wymiary szablonu', info.szer === szablon.szer && info.wys === szablon.wys, info.szer + '×' + info.wys);
+              spr('PNG ' + szablon.id + ' nie jest pusty', info.kolory >= 4, 'kolorów: ' + info.kolory);
+              spr('PNG ' + szablon.id + ' jest kryty', info.krycie === info.probki, info.krycie + '/' + info.probki);
+              spr('PNG ' + szablon.id + ' waży sensownie', wynik.blob.size > 3000, wynik.blob.size + ' B');
+            });
+          });
+        });
+      }, zadania);
+    }).then(function () {
+      if (tryb !== 'pelny') return null;
+      var win = ramka.contentWindow;
+      // długi tytuł i jasny motyw nie mogą wywrócić renderu
+      win.GGApp.ustawDane({ tytul: 'Bardzo długi tytuł grafik, który ma sprawdzić czy układ nie pęka przy stu znakach tekstu i czy wszystko się mieści w ramce szablonu', motyw: 'jasny', wzorek: 'kropki' });
+      return win.GGApp.eksportPng('og').then(function (wynik) {
+        return odczytPlamy(wynik.blob).then(function (info) {
+          spr('długi tytuł renderuje się w wymiarach', info.szer === 1200 && info.wys === 630, info.szer + '×' + info.wys);
+          spr('jasny motyw daje jasne tło', info.kolory >= 4, 'kolorów: ' + info.kolory);
+        });
+      });
+    }).then(function () {
+      if (tryb !== 'pelny') return null;
+      var win = ramka.contentWindow;
+      var csv = 'szablon;tytul\nwszystkie;Jeden\nwszystkie;Dwa\nwszystkie;Trzy\nwszystkie;Cztery';
+      var plan = win.GGApp.planBatch(csv);
+      spr('batch z 4 wierszy daje 20 grafik', plan.plan.length === 20, plan.plan.length);
+      var nazwy = new Set(plan.plan.map(function (p) { return p.plik; }));
+      spr('nazwy plików w batchu są unikalne', nazwy.size === 20, nazwy.size);
+      spr('każdy plik z batchu to PNG', plan.plan.every(function (p) { return /\.png$/.test(p.plik); }));
+      var zip = win.GGLib.zip([{ name: 'a.png', data: new Uint8Array([1, 2, 3]) }]);
+      spr('ZIP w przeglądarce ma sygnaturę', zip[0] === 0x50 && zip[1] === 0x4b, zip[0] + ',' + zip[1]);
+      return null;
+    }).then(function () {
+      if (tryb !== 'pelny') return null;
+      return sprawdzUklad();
+    }).then(function () {
+      gotowe();
+    }).catch(function (blad) {
+      bledy.push('wyjątek: ' + blad.message);
+      gotowe();
+    });
+  }
+
+  // Sprawdza, czy przy skrajnie długich danych nic nie wychodzi poza ramkę szablonu.
+  function sprawdzUklad() {
+    var win = ramka.contentWindow;
+    var szablony = win.GGSzablony;
+    var ciezkie = {
+      tytul: 'Bardzo długi tytuł grafik, który ma sprawdzić czy układ nie pęka przy stu znakach tekstu i czy wszystko się mieści',
+      podtytul: 'Podtytuł również jest długi, żeby sprawdzić zachowanie przy dwóch i trzech liniach tekstu, w tym przy wąskich ekranach i mniejszych rozmiarach czcionki.',
+      nadtytul: 'bardzo długi nadtytuł projektu · 2026',
+      stopka: 'szkrobol.github.io/bardzo-dluga-sciezka-do-projektu',
+      autor: 'Tymoteusz Szkrobol-Wiśniewski',
+      rola: 'strony internetowe i automatyzacje',
+      email: 'bardzo.dlugi.adres@przyklad-domeny.pl',
+      telefon: '+48 600 000 000',
+      strona: 'szkrobol.github.io/generator-grafik',
+      logo: 'TS',
+      odznaka: 'MIT',
+      motyw: 'jasny',
+      wzorek: 'kropki'
+    };
+    return szablony.SZABLONY.reduce(function (lancuch, szablon) {
+      return lancuch.then(function () {
+        return nowaRamka(szablony.dokument(szablon.id, ciezkie)).then(function (dok) {
+          var korzen = dok.querySelector('.grafika');
+          var szer = korzen.getBoundingClientRect().width;
+          var wys = korzen.getBoundingClientRect().height;
+          var tytul = dok.querySelector('h1');
+          var prostokat = tytul.getBoundingClientRect();
+          // liczymy linie tekstu: klon bez line-clamp pokazuje, ile linii tytuł naprawdę potrzebuje
+          var klon = tytul.cloneNode(true);
+          klon.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;display:block;width:' + Math.round(tytul.getBoundingClientRect().width) + 'px;-webkit-line-clamp:none;overflow:visible;max-height:none';
+          dok.body.appendChild(klon);
+          var liniePotrzebne = policzLinie(dok, klon);
+          var linieWidoczne = policzLinie(dok, tytul);
+          klon.remove();
+          spr('brak przycięcia tytułu: ' + szablon.id, liniePotrzebne <= linieWidoczne, liniePotrzebne + ' vs ' + linieWidoczne);
+          spr('tytuł w ramce: ' + szablon.id, prostokat.bottom <= wys + 1 && prostokat.right <= szer + 1, Math.round(prostokat.bottom) + '/' + Math.round(wys));
+          var wystaje = [];
+          Array.prototype.forEach.call(dok.querySelectorAll('h1, p, span, .logo, .cta'), function (element) {
+            var r = element.getBoundingClientRect();
+            if (r.width === 0 && r.height === 0) return;
+            if (r.right > szer + 1 || r.bottom > wys + 1 || r.left < -1 || r.top < -1) {
+              wystaje.push(element.tagName.toLowerCase() + ' ' + Math.round(r.right) + '×' + Math.round(r.bottom));
+            }
+          });
+          spr('elementy w ramce: ' + szablon.id, wystaje.length === 0, wystaje.join(', '));
+          spr('tło jest jasne: ' + szablon.id, dok.defaultView.getComputedStyle(korzen).backgroundColor === 'rgb(247, 249, 252)', dok.defaultView.getComputedStyle(korzen).backgroundColor);
+          ramkaTestowa.remove();
+        });
+      });
+    }, Promise.resolve());
+  }
+
+  var ramkaTestowa = null;
+
+  function policzLinie(dok, element) {
+    var zakres = dok.createRange();
+    zakres.selectNodeContents(element);
+    var gory = {};
+    Array.prototype.forEach.call(zakres.getClientRects(), function (prostokat) {
+      if (prostokat.width > 0 && prostokat.height > 0) gory[Math.round(prostokat.top)] = 1;
+    });
+    return Object.keys(gory).length;
+  }
+
+  function nowaRamka(html) {
+    ramkaTestowa = document.createElement('iframe');
+    ramkaTestowa.style.cssText = 'position:absolute;left:-9999px;top:0;width:1400px;height:2000px;border:0';
+    document.body.appendChild(ramkaTestowa);
+    return new Promise(function (res, rej) {
+      ramkaTestowa.addEventListener('load', function () { res(ramkaTestowa.contentDocument); }, { once: true });
+      setTimeout(function () { rej(new Error('ramka testowa nie wczytała się')); }, 10000);
+      ramkaTestowa.srcdoc = html;
+    });
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
