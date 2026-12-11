@@ -3,44 +3,179 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Generator grafik</title>
-<meta name="description" content="Szablony HTML → PNG: OG image, okładki, karty social, pack logo. Batch z CSV, lokalnie, bez chmury.">
+<title>Generator grafik - szablony HTML do PNG</title>
+<meta name="description" content="Pięć szablonów grafik (OG image, okładka, kwadrat, stories, wizytówka) z jednego pliku JSON. Render lokalny, batch z CSV, eksport PNG w przeglądarce.">
 <meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0f14">
+<meta property="og:title" content="Generator grafik">
+<meta property="og:description" content="Szablony HTML do PNG: OG image, okładki, karty social. Lokalnie, bez chmury.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f8cff'/%3E%3Ctext x='16' y='22' font-family='system-ui,sans-serif' font-size='16' font-weight='700' fill='%23071018' text-anchor='middle'%3ETS%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/theme.css">
+<link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
 <main class="wrap">
   <header class="hero">
     <div class="brand"><span class="mark">TS</span> Szkrobol · projekt</div>
     <h1>Generator grafik</h1>
-    <p class="lead">Szablony HTML → PNG: OG image, okładki, karty social, pack logo. Batch z CSV, lokalnie, bez chmury.</p>
+    <p class="lead">Pięć szablonów, jeden plik danych, komplet PNG. OG image, okładka, kwadrat, stories i wizytówka w jednym stylu. Render lokalny, bez chmury i bez konta w czymkolwiek.</p>
     <div class="badges">
-      <span class="badge wip">w budowie</span>
-      <span class="badge">bez zależności od Base44</span>
-      <span class="badge">GitHub Pages</span>
+      <span class="badge ok">działa</span>
+      <span class="badge">5 szablonów</span>
+      <span class="badge">batch z CSV</span>
+      <span class="badge">zero zależności</span>
       <span class="badge">MIT</span>
     </div>
   </header>
 
-  <section class="card">
-    <h2>Co tu będzie</h2>
-    <p>To jest szkielet repozytorium. Aplikacja powstaje w sesji-orchestratorze, zgodnie z briefem i kryteriami akceptacji.</p>
-    <h3>Dokumenty</h3>
-    <ul>
-      <li><a href="https://github.com/Szkrobol/generator-grafik/blob/main/BRIEF.md">BRIEF.md</a> — zakres, ekrany, kryteria akceptacji</li>
-      <li><a href="https://github.com/Szkrobol/generator-grafik/blob/main/README.md">README.md</a> — jak uruchomić i wdrożyć</li>
-      <li><a href="https://github.com/Szkrobol/generator-grafik/issues/1">Issue #1</a> — zadanie orchestratora</li>
-    </ul>
-    <div class="btn-row">
-      <a class="btn primary" href="https://github.com/Szkrobol/generator-grafik">Repozytorium</a>
-      <a class="btn" href="https://github.com/Szkrobol/generator-grafik/blob/main/BRIEF.md">Brief</a>
+  <nav class="tabs" role="tablist" aria-label="Sekcje aplikacji">
+    <button class="tab" role="tab" id="tab-podglad" aria-controls="panel-podglad" aria-selected="true" data-panel="podglad">Podgląd</button>
+    <button class="tab" role="tab" id="tab-galeria" aria-controls="panel-galeria" aria-selected="false" tabindex="-1" data-panel="galeria">Galeria</button>
+    <button class="tab" role="tab" id="tab-batch" aria-controls="panel-batch" aria-selected="false" tabindex="-1" data-panel="batch">Batch CSV</button>
+    <button class="tab" role="tab" id="tab-cli" aria-controls="panel-cli" aria-selected="false" tabindex="-1" data-panel="cli">CLI</button>
+  </nav>
+
+  <section id="panel-podglad" class="panel" role="tabpanel" aria-labelledby="tab-podglad">
+    <div class="uklad">
+      <form class="card formularz" id="formularz" novalidate>
+        <h2>Szablon</h2>
+        <fieldset class="wybor">
+          <legend class="sr-only">Wybierz szablon</legend>
+          <label class="chip"><input type="radio" name="szablon" value="og" checked> <span>OG 1200×630</span></label>
+          <label class="chip"><input type="radio" name="szablon" value="okladka"> <span>Okładka 1280×720</span></label>
+          <label class="chip"><input type="radio" name="szablon" value="kwadrat"> <span>Kwadrat 1080</span></label>
+          <label class="chip"><input type="radio" name="szablon" value="stories"> <span>Stories 1080×1920</span></label>
+          <label class="chip"><input type="radio" name="szablon" value="wizytowka"> <span>Wizytówka 1050×600</span></label>
+        </fieldset>
+
+        <h2>Treść</h2>
+        <div class="pola">
+          <label class="pole szerokie">
+            <span>Tytuł</span>
+            <textarea id="tytul" name="tytul" rows="2" maxlength="90" data-pole></textarea>
+          </label>
+          <label class="pole szerokie">
+            <span>Podtytuł</span>
+            <textarea id="podtytul" name="podtytul" rows="2" maxlength="160" data-pole></textarea>
+          </label>
+          <label class="pole"><span>Nadtytuł</span><input id="nadtytul" name="nadtytul" maxlength="60" data-pole></label>
+          <label class="pole"><span>Odznaka</span><input id="odznaka" name="odznaka" maxlength="24" data-pole></label>
+          <label class="pole"><span>Autor</span><input id="autor" name="autor" maxlength="60" data-pole></label>
+          <label class="pole"><span>Rola</span><input id="rola" name="rola" maxlength="60" data-pole></label>
+          <label class="pole"><span>E-mail</span><input id="email" name="email" type="email" maxlength="70" data-pole></label>
+          <label class="pole"><span>Telefon</span><input id="telefon" name="telefon" maxlength="30" data-pole></label>
+          <label class="pole"><span>Strona</span><input id="strona" name="strona" maxlength="70" data-pole></label>
+          <label class="pole"><span>Stopka / URL</span><input id="stopka" name="stopka" maxlength="90" data-pole></label>
+          <label class="pole"><span>Znak (2-4 znaki)</span><input id="logo" name="logo" maxlength="4" data-pole></label>
+        </div>
+
+        <h2>Styl</h2>
+        <div class="pola">
+          <label class="pole"><span>Akcent</span><input id="akcent" name="akcent" type="color" data-pole></label>
+          <label class="pole"><span>Akcent 2</span><input id="akcent2" name="akcent2" type="color" data-pole></label>
+          <label class="pole"><span>Tło</span><input id="tlo" name="tlo" type="color" data-pole></label>
+          <label class="pole"><span>Tekst</span><input id="tekst" name="tekst" type="color" data-pole></label>
+          <label class="pole"><span>Tekst przygaszony</span><input id="przygaszony" name="przygaszony" type="color" data-pole></label>
+          <label class="pole">
+            <span>Wzorek tła</span>
+            <select id="wzorek" name="wzorek" data-pole>
+              <option value="siatka">siatka</option>
+              <option value="kropki">kropki</option>
+              <option value="brak">brak</option>
+            </select>
+          </label>
+          <label class="pole">
+            <span>Motyw</span>
+            <select id="motyw" name="motyw" data-pole>
+              <option value="ciemny">ciemny</option>
+              <option value="jasny">jasny</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn" id="reset">Przywróć przykład</button>
+          <label class="btn plik">Wczytaj JSON<input type="file" id="plik-json" accept="application/json,.json"></label>
+          <button type="button" class="btn" id="kopiuj-json">Kopiuj JSON</button>
+        </div>
+      </form>
+
+      <div class="card podglad">
+        <div class="podglad-head">
+          <h2 id="podglad-tytul">OG image</h2>
+          <span class="wymiary" id="podglad-wymiary">1200×630 px</span>
+        </div>
+        <div class="ramka" id="ramka">
+          <iframe id="podglad" title="Podgląd grafiki" sandbox="" loading="eager"></iframe>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="pobierz-png">Pobierz PNG</button>
+          <button type="button" class="btn" id="pobierz-svg">Pobierz SVG</button>
+          <button type="button" class="btn" id="pobierz-pack">Pobierz pack (5 PNG, ZIP)</button>
+        </div>
+        <p class="status" id="status" role="status" aria-live="polite">Gotowe do eksportu.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-galeria" class="panel" role="tabpanel" aria-labelledby="tab-galeria" hidden>
+    <div class="galeria" id="galeria"></div>
+  </section>
+
+  <section id="panel-batch" class="panel" role="tabpanel" aria-labelledby="tab-batch" hidden>
+    <div class="card">
+      <h2>Batch z CSV</h2>
+      <p class="opis">Pierwszy wiersz to nagłówki. Kolumna <code>szablon</code> przyjmuje <code>og</code>, <code>okladka</code>, <code>kwadrat</code>, <code>stories</code>, <code>wizytowka</code> albo <code>wszystkie</code>. Średnik, przecinek i tabulator działają automatycznie. Nagłówki po polsku albo po angielsku.</p>
+      <label class="pole szerokie">
+        <span>Dane CSV</span>
+        <textarea id="csv" rows="8" spellcheck="false"></textarea>
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn primary" id="pobierz-zip">Pobierz ZIP</button>
+        <label class="btn plik">Wczytaj plik CSV<input type="file" id="plik-csv" accept="text/csv,.csv,text/plain"></label>
+        <button type="button" class="btn" id="wczytaj-przyklad">Wstaw przykład</button>
+      </div>
+      <p class="status" id="status-batch" role="status" aria-live="polite">Wklej dane albo wczytaj plik.</p>
+      <div class="tabela-owijka">
+        <table id="tabela-batch">
+          <caption class="sr-only">Podgląd wierszy z CSV</caption>
+          <thead><tr><th scope="col">#</th><th scope="col">Szablon</th><th scope="col">Tytuł</th><th scope="col">Pliki</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="panel-cli" class="panel" role="tabpanel" aria-labelledby="tab-cli" hidden>
+    <div class="card">
+      <h2>Renderer CLI</h2>
+      <p class="opis">To samo, co robi przeglądarka, tylko z terminala i na całe katalogi. Wymaga Node 22+ i Chrome. Zero zależności npm.</p>
+      <pre><code>node tools/render.js --list
+node tools/render.js --template og --data data/przyklad.json --out grafiki/
+node tools/render.js --template wszystkie --data data/przyklad.json --out grafiki/
+node tools/render.js --csv data/przyklad.csv --out grafiki/</code></pre>
+      <h3>Windows</h3>
+      <p class="opis">Jeśli Chrome nie jest w domyślnej lokalizacji, podaj ścieżkę parametrem albo zmienną <code>CHROME_PATH</code>:</p>
+      <pre><code>node tools/render.js --csv dane.csv --out grafiki --chrome "C:\Program Files\Google\Chrome\Application\chrome.exe"</code></pre>
+      <h3>Wariant awaryjny</h3>
+      <p class="opis">Gdy podłączenie do Chrome przez CDP nie działa, każdy plik renderuje osobny proces:</p>
+      <pre><code>node tools/render.js --template kwadrat --data data/przyklad.json --engine=shot</code></pre>
+      <div class="btn-row">
+        <a class="btn" href="data/przyklad.json" download>Pobierz przykład JSON</a>
+        <a class="btn" href="data/przyklad.csv" download>Pobierz przykład CSV</a>
+        <a class="btn" href="https://github.com/Szkrobol/generator-grafik/blob/main/README.md">README</a>
+      </div>
     </div>
   </section>
 
   <footer>
-    <span>Tymoteusz Szkrobol · 11.12.2026</span>
-    <span>Działa bez Base44: statyczny hosting, zero encji i backendów.</span>
+    <span>Tymoteusz Szkrobol · 2026 · MIT</span>
+    <span>Statyczny hosting, zero encji i backendów. <a href="https://github.com/Szkrobol/generator-grafik">Repozytorium</a></span>
   </footer>
 </main>
+<script src="assets/lib.js" defer></script>
+<script src="assets/templates.js" defer></script>
+<script src="assets/app.js" defer></script>
 </body>
 </html>
