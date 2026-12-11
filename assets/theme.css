@@ -19,6 +19,8 @@
 
 @media (prefers-color-scheme: light) {
   :root {
+    --accent: #1f5fe0;
+    --accent-2: #0f7a3d;
     --bg: #f7f9fc;
     --bg-soft: #eef2f7;
     --surface: #ffffff;
