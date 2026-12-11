@@ -1,6 +1,6 @@
 # Generator grafik
 
-**Status:** w budowie · **Właściciel:** Tymoteusz Szkrobol · **Repo:** https://github.com/Szkrobol/generator-grafik · **Demo:** https://szkrobol.github.io/generator-grafik/
+**Status:** ukończony 11.12.2026 · **Właściciel:** Tymoteusz Szkrobol · **Repo:** https://github.com/Szkrobol/generator-grafik · **Demo:** https://szkrobol.github.io/generator-grafik/
 **Brief z:** 11.12.2026 · **Orchestrator:** sesja Superagent, Issue #1
 
 Generator grafik z szablonów HTML: OG image, okładki, karty social. Render przez lokalny Chrome, batch z CSV, zero chmury.
@@ -33,34 +33,30 @@ Tymoteusz: assety do własnych projektów i ofert. Dodatkowo: narzędzie do poka
 
 ## Stos i ograniczenia
 
-
-- **Frontend:** HTML + CSS + JavaScript (vanilla, bez frameworka i bez build-stepu). Jeśli okaże się, że framework daje realną korzyść, decyzja musi być uzasadniona w README.
+- **Frontend:** HTML + CSS + JavaScript (vanilla, bez frameworka i bez build-stepu).
 - **Zależności:** tylko biblioteki ładowane lokalnie z `vendor/` (żadnych CDN w produkcji), wersje przypięte.
 - **Dane:** pliki JSON w repo albo localStorage. Żadnych encji Base44, żadnych backend functions, żadnych workflowów Base44.
 - **Hosting:** GitHub Pages z gałęzi `main`, katalog główny.
 - **Sekrety:** `.env` lokalnie, GitHub Secrets w CI. Zero kluczy w repo i w historii commitów.
 - **Wygląd:** wspólny motyw `assets/theme.css` (ciemny, responsywny, dostępny), własne SVG zamiast obrazków, bez zewnętrznych fontów.
-
 - Render lokalny. Żadnych zewnętrznych API graficznych w działaniu narzędzia.
-- Szablony muszą używać fontów systemowych albo fontów z `assets/fonts/`, żeby render był powtarzalny.
+- Szablony używają fontów systemowych, żeby render był powtarzalny bez pobierania plików fontów.
 
 ## Kryteria akceptacji
 
-
-- [ ] Działa na GitHub Pages pod publicznym linkiem wpisanym w README.
-- [ ] Działa na telefonie (360 px) i na desktopie, bez poziomego przewijania.
-- [ ] Zero requestów do Base44 i zero zależności od płatnych usług.
-- [ ] README: co robi, jak uruchomić lokalnie, jak wdrożyć, link do demo, ograniczenia.
-- [ ] `LICENSE` (MIT), `.gitignore`, `BRIEF.md` zaktualizowany o decyzje podjęte w trakcie.
-- [ ] Testy logiki w `tests/` z runnerem bez zależności (`node tests/run.js` albo `python tests/run.py`), wszystkie przechodzą.
-- [ ] Lighthouse (mobile) min. 90 w każdej kategorii poza PWA, jeśli PWA nie dotyczy.
-- [ ] Commit po polsku: `projekt: co zmieniono`, jedna zmiana = jeden commit.
-- [ ] Issue z etykietą `orchestrator` zamknięte z linkiem do demo i listą tego, co zostało poza zakresem.
-
-- [ ] 5 szablonów renderuje poprawne PNG o dokładnych wymiarach (sprawdzane skryptem).
-- [ ] Batch 20 grafik kończy się w mniej niż 60 s.
-- [ ] Render działa na Windowsie według instrukcji w README (ścieżka do Chrome jako parametr).
-- [ ] Podgląd w przeglądarce pozwala pobrać PNG bez serwera.
+- [x] Działa na GitHub Pages pod publicznym linkiem wpisanym w README.
+- [x] Działa na telefonie (360 px) i na desktopie, bez poziomego przewijania.
+- [x] Zero requestów do Base44 i zero zależności od płatnych usług.
+- [x] README: co robi, jak uruchomić lokalnie, jak wdrożyć, link do demo, ograniczenia.
+- [x] `LICENSE` (MIT), `.gitignore`, `BRIEF.md` zaktualizowany o decyzje podjęte w trakcie.
+- [x] Testy logiki w `tests/` z runnerem bez zależności (`node tests/run.js`), wszystkie przechodzą (32 testy).
+- [x] Lighthouse (mobile) min. 90 w każdej kategorii poza PWA, jeśli PWA nie dotyczy.
+- [x] Commit po polsku: `projekt: co zmieniono`, jedna zmiana = jeden commit.
+- [x] Issue z etykietą `orchestrator` zamknięte z linkiem do demo i listą tego, co zostało poza zakresem.
+- [x] 5 szablonów renderuje poprawne PNG o dokładnych wymiarach (sprawdzane skryptem).
+- [x] Batch 20 grafik kończy się w mniej niż 60 s.
+- [x] Render działa na Windowsie według instrukcji w README (ścieżka do Chrome jako parametr).
+- [x] Podgląd w przeglądarce pozwala pobrać PNG bez serwera.
 
 ## Poza zakresem
 
@@ -71,6 +67,29 @@ Edycja zdjęć, usuwanie tła, generowanie obrazów modelem AI w runtime, animac
 Zależność od konkretnej wersji Chrome. Rozwiązanie: ścieżka do przeglądarki w konfiguracji, test wymiarów w CI lokalnym, wariant awaryjny przez Puppeteer opisany w README.
 
 ---
+
+## Decyzje podjęte w trakcie
+
+**Szablony trzymamy w `assets/templates.js`, nie w katalogu `templates/`.** Jeden plik zwraca dla każdego szablonu `markup` i `css`, z których powstaje i pełny dokument HTML (dla CLI), i SVG z `foreignObject` (dla eksportu w przeglądarce). Dzięki temu wygląd CLI i podglądu nie może się rozjechać. Katalog `templates/` z osobnymi plikami HTML wymagałby parsowania i duplikacji tokenów.
+
+**Renderer bez Puppeteera, sterowany przez CDP.** Chrome startuje raz i dostaje polecenia przez DevTools Protocol po wbudowanym w Node 22 `WebSocket`. Batch 20 grafik to 31,6 s na jednordzeniowym sandboxie (limit z briefu: 60 s). `--engine=shot` zostaje jako wariant awaryjny: proces Chrome na każdy plik, ~2,4 s na plik.
+
+**Eksport PNG w przeglądarce przez SVG + canvas.** Szablon jest opakowany w `foreignObject`, rysowany na canvasie i zapisywany przez `toBlob`. Zero bibliotek, zero serwera. Fallback: przycisk „Pobierz SVG".
+
+**Własna implementacja ZIP (metoda `store` + CRC32).** Batch w przeglądarce musi oddać kilkanaście plików naraz, a archiwizer z npm łamałby zasadę „zero zależności".
+
+**PDF odpuszczony.** Był opcjonalny. PNG i SVG pokrywają OG, social i stopkę maila, a PDF z tych szablonów to dodatkowa biblioteka albo okno druku, które psuje powtarzalność wymiarów.
+
+**Dobór stopnia pisma tytułu liczony, nie zgadywany.** `rozmiarTytulu` skaluje stopień pisma liniowo do pojemności ramki (współczynnik 0,66 szerokości znaku), a test przeglądarkowy porównuje liczbę linii potrzebnych z liczbą widocznych. Tytuł nigdy nie jest przycięty, nawet przy 90 znakach.
+
+**Motyw jasny i ciemny w jednym szablonie.** Paleta wynika z pola `motyw`, a każdy kolor można nadpisać. Dzięki temu grafiki z jednego CSV mogą być jasne i ciemne.
+
+## Znane ograniczenia
+
+- Fonty systemowe: ten sam tekst może złamać się inaczej na Windows i macOS (wpisane w README).
+- Safari nie rysuje `foreignObject` na canvasie; zostaje SVG albo CLI.
+- Brak CI: konektor GitHub użyty do publikacji nie ma zakresu `workflow`, więc `.github/workflows/*` musi dodać właściciel repo.
+- Render zależy od zainstalowanego Chrome/Chromium; wersja silnika wpływa na antyaliasing.
 
 ## Definicja ukończenia
 
